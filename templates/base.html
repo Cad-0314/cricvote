@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="CricVote — AI-powered Cricket Player Recommendation System for building the best Playing XI">
+    <title>{% block title %}CricVote{% endblock %} — Cricket Player Recommender</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+
+    <!-- Custom Styles -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- ─── Navigation ─────────────────────────────────────────── -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="nav-brand">
+                <span class="brand-icon">🏏</span>
+                <span class="brand-text">CricVote</span>
+            </a>
+            <div class="nav-links">
+                <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+                    <span class="nav-icon">📊</span> Dashboard
+                </a>
+                <a href="/players" class="nav-link {% if '/players' in request.path %}active{% endif %}">
+                    <span class="nav-icon">👤</span> Players
+                </a>
+                <a href="/recommend" class="nav-link {% if '/recommend' in request.path %}active{% endif %}">
+                    <span class="nav-icon">⭐</span> Recommend XI
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ─── Main Content ───────────────────────────────────────── -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- ─── Footer ─────────────────────────────────────────────── -->
+    <footer class="footer">
+        <div class="footer-content">
+            <p>🏏 <strong>CricVote</strong> — Cricket Player Recommendation System</p>
+            <p class="footer-sub">College Project • Built with Flask + SQLite + Chart.js</p>
+        </div>
+    </footer>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

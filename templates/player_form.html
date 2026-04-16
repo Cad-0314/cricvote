@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}{{ action }} Player{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ '✏️ Edit' if player else '➕ Add' }} Player</h1>
+    <p class="page-subtitle">{{ 'Update player details' if player else 'Add a new player to the database' }}</p>
+</div>
+
+<div class="card form-card">
+    <form method="POST" class="player-form" id="playerForm">
+        <!-- Row 1: Name & Role -->
+        <div class="form-row">
+            <div class="form-group">
+                <label for="name">Player Name <span class="required">*</span></label>
+                <input type="text" id="name" name="name" required placeholder="e.g. Virat Kohli"
+                       value="{{ player.name if player else '' }}">
+            </div>
+            <div class="form-group">
+                <label for="role">Role <span class="required">*</span></label>
+                <select id="role" name="role" required>
+                    <option value="Batsman" {{ 'selected' if player and player.role == 'Batsman' }}>🏏 Batsman</option>
+                    <option value="Bowler" {{ 'selected' if player and player.role == 'Bowler' }}>🎳 Bowler</option>
+                    <option value="All-Rounder" {{ 'selected' if player and player.role == 'All-Rounder' }}>⚡ All-Rounder</option>
+                    <option value="Wicket-Keeper" {{ 'selected' if player and player.role == 'Wicket-Keeper' }}>🧤 Wicket-Keeper</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Row 2: Batting Stats -->
+        <div class="form-section-title">🏏 Batting Stats</div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="batting_avg">Batting Average</label>
+                <input type="number" id="batting_avg" name="batting_avg" step="0.1" min="0" max="100"
+                       placeholder="0.0" value="{{ player.batting_avg if player else '0' }}">
+            </div>
+            <div class="form-group">
+                <label for="strike_rate">Strike Rate</label>
+                <input type="number" id="strike_rate" name="strike_rate" step="0.1" min="0" max="300"
+                       placeholder="0.0" value="{{ player.strike_rate if player else '0' }}">
+            </div>
+        </div>
+
+        <!-- Row 3: Bowling Stats -->
+        <div class="form-section-title">🎳 Bowling Stats</div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="bowling_avg">Bowling Average</label>
+                <input type="number" id="bowling_avg" name="bowling_avg" step="0.1" min="0" max="100"
+                       placeholder="0.0" value="{{ player.bowling_avg if player else '0' }}">
+            </div>
+            <div class="form-group">
+                <label for="economy">Economy Rate</label>
+                <input type="number" id="economy" name="economy" step="0.1" min="0" max="20"
+                       placeholder="0.0" value="{{ player.economy if player else '0' }}">
+            </div>
+            <div class="form-group">
+                <label for="wickets">Total Wickets</label>
+                <input type="number" id="wickets" name="wickets" min="0" max="1000"
+                       placeholder="0" value="{{ player.wickets if player else '0' }}">
+            </div>
+        </div>
+
+        <!-- Row 4: Other Stats -->
+        <div class="form-section-title">📈 Performance</div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="recent_form">Recent Form (0-10)</label>
+                <input type="range" id="recent_form" name="recent_form" min="0" max="10" step="0.5"
+                       value="{{ player.recent_form if player else '5' }}"
+                       oninput="document.getElementById('formValue').textContent = this.value">
+                <span class="range-value" id="formValue">{{ player.recent_form if player else '5' }}</span>
+            </div>
+            <div class="form-group">
+                <label for="matches_played">Matches Played</label>
+                <input type="number" id="matches_played" name="matches_played" min="0" max="1000"
+                       placeholder="0" value="{{ player.matches_played if player else '0' }}">
+            </div>
+            <div class="form-group">
+                <label for="speciality">Bowling Speciality</label>
+                <select id="speciality" name="speciality">
+                    <option value="None" {{ 'selected' if player and player.speciality == 'None' }}>None</option>
+                    <option value="Pace" {{ 'selected' if player and player.speciality == 'Pace' }}>💨 Pace</option>
+                    <option value="Swing" {{ 'selected' if player and player.speciality == 'Swing' }}>🌊 Swing</option>
+                    <option value="Spin" {{ 'selected' if player and player.speciality == 'Spin' }}>🔄 Spin</option>
+                    <option value="Medium" {{ 'selected' if player and player.speciality == 'Medium' }}>🏃 Medium</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="form-actions">
+            <button type="submit" class="action-btn action-btn--primary">
+                {{ '💾 Update Player' if player else '➕ Add Player' }}
+            </button>
+            <a href="/players" class="action-btn action-btn--outline">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

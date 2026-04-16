@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>📊 Dashboard</h1>
+    <p class="page-subtitle">Overview of your cricket player database</p>
+</div>
+
+<!-- ─── Stat Cards ─────────────────────────────────────────── -->
+<div class="stat-grid">
+    <div class="stat-card stat-card--primary">
+        <div class="stat-icon">👥</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.total_players }}</span>
+            <span class="stat-label">Total Players</span>
+        </div>
+    </div>
+    <div class="stat-card stat-card--green">
+        <div class="stat-icon">🏏</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.roles.get('Batsman', 0) }}</span>
+            <span class="stat-label">Batsmen</span>
+        </div>
+    </div>
+    <div class="stat-card stat-card--red">
+        <div class="stat-icon">🎳</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.roles.get('Bowler', 0) }}</span>
+            <span class="stat-label">Bowlers</span>
+        </div>
+    </div>
+    <div class="stat-card stat-card--amber">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.roles.get('All-Rounder', 0) }}</span>
+            <span class="stat-label">All-Rounders</span>
+        </div>
+    </div>
+    <div class="stat-card stat-card--purple">
+        <div class="stat-icon">🧤</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.roles.get('Wicket-Keeper', 0) }}</span>
+            <span class="stat-label">Wicket-Keepers</span>
+        </div>
+    </div>
+    <div class="stat-card stat-card--teal">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-info">
+            <span class="stat-value">{{ stats.avg_form }}/10</span>
+            <span class="stat-label">Avg Form</span>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Charts ──────────────────────────────────────────────── -->
+<div class="chart-grid">
+    <div class="chart-card">
+        <h3 class="chart-title">Role Distribution</h3>
+        <div class="chart-container">
+            <canvas id="roleChart"></canvas>
+        </div>
+    </div>
+    <div class="chart-card">
+        <h3 class="chart-title">Player Form Overview</h3>
+        <div class="chart-container">
+            <canvas id="formChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Top Performers ──────────────────────────────────────── -->
+<div class="card">
+    <h3 class="card-title">🔥 Top 5 Performers (by Recent Form)</h3>
+    <div class="table-wrapper">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Bat Avg</th>
+                    <th>Strike Rate</th>
+                    <th>Wickets</th>
+                    <th>Economy</th>
+                    <th>Form</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for player in stats.top_performers %}
+                <tr>
+                    <td><span class="rank-badge rank-{{ loop.index }}">{{ loop.index }}</span></td>
+                    <td class="player-name">{{ player.name }}</td>
+                    <td><span class="role-badge role-{{ player.role | replace(' ', '-') | lower }}">{{ player.role }}</span></td>
+                    <td>{{ player.batting_avg }}</td>
+                    <td>{{ player.strike_rate }}</td>
+                    <td>{{ player.wickets }}</td>
+                    <td>{{ player.economy if player.economy > 0 else '—' }}</td>
+                    <td>
+                        <div class="form-bar">
+                            <div class="form-fill" style="width: {{ player.recent_form * 10 }}%"></div>
+                            <span class="form-text">{{ player.recent_form }}</span>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ─── Quick Actions ───────────────────────────────────────── -->
+<div class="quick-actions">
+    <a href="/recommend" class="action-btn action-btn--primary">⭐ Generate Best XI</a>
+    <a href="/players/add" class="action-btn action-btn--secondary">➕ Add New Player</a>
+    <a href="/players" class="action-btn action-btn--outline">📋 View All Players</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    fetch('/api/stats')
+        .then(r => r.json())
+        .then(data => {
+            // Role Distribution Doughnut Chart
+            const roleCtx = document.getElementById('roleChart').getContext('2d');
+            new Chart(roleCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(data.roles),
+                    datasets: [{
+                        data: Object.values(data.roles),
+                        backgroundColor: [
+                            'hsl(152, 68%, 45%)', // Batsman - green
+                            'hsl(0, 72%, 55%)',    // Bowler - red
+                            'hsl(36, 90%, 55%)',   // All-Rounder - amber
+                            'hsl(270, 60%, 55%)',  // WK - purple
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 10,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#a0aec0', font: { family: 'Inter', size: 12 }, padding: 16 }
+                        }
+                    }
+                }
+            });
+
+            // Form Bar Chart
+            const formCtx = document.getElementById('formChart').getContext('2d');
+            const playerNames = data.players.map(p => p.name.split(' ').pop()); // Last name
+            const formValues = data.players.map(p => p.form);
+            const formColors = formValues.map(f => 
+                f >= 8 ? 'hsl(152, 68%, 45%)' : 
+                f >= 6 ? 'hsl(36, 90%, 55%)' : 
+                f >= 4 ? 'hsl(20, 80%, 55%)' : 'hsl(0, 72%, 55%)'
+            );
+
+            new Chart(formCtx, {
+                type: 'bar',
+                data: {
+                    labels: playerNames,
+                    datasets: [{
+                        label: 'Recent Form',
+                        data: formValues,
+                        backgroundColor: formColors,
+                        borderRadius: 6,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { 
+                            beginAtZero: true, max: 10,
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: '#a0aec0', font: { family: 'Inter' } }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { color: '#a0aec0', font: { family: 'Inter', size: 10 }, maxRotation: 45 }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}Recommend XI{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>⭐ Recommend Best Playing XI</h1>
+    <p class="page-subtitle">Select match conditions and let the engine find the optimal team</p>
+</div>
+
+<!-- ─── Match Condition Input ──────────────────────────────── -->
+<div class="card condition-card">
+    <h3 class="card-title">🏟️ Match Conditions</h3>
+    <div class="condition-grid">
+        <div class="condition-group">
+            <label>Match Format</label>
+            <div class="toggle-group" id="formatToggle">
+                <button class="toggle-btn active" data-value="T20">🏏 T20</button>
+                <button class="toggle-btn" data-value="ODI">🏏 ODI</button>
+                <button class="toggle-btn" data-value="Test">🏏 Test</button>
+            </div>
+        </div>
+        <div class="condition-group">
+            <label>Pitch Type</label>
+            <div class="toggle-group" id="pitchToggle">
+                <button class="toggle-btn" data-value="Spin">🔄 Spin</button>
+                <button class="toggle-btn active" data-value="Balanced">⚖️ Balanced</button>
+                <button class="toggle-btn" data-value="Pace">💨 Pace</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Player Preferences (optional) -->
+    <div class="pref-section">
+        <label class="pref-label">📌 Must-Include Players <span class="optional-tag">(optional)</span></label>
+        <div class="pref-grid" id="prefGrid">
+            {% for player in players %}
+            <label class="pref-chip" title="{{ player.role }}">
+                <input type="checkbox" value="{{ player.id }}" class="pref-check">
+                <span class="chip-text">{{ player.name }}</span>
+                <span class="chip-role">{{ player.role }}</span>
+            </label>
+            {% endfor %}
+        </div>
+    </div>
+
+    <button class="action-btn action-btn--primary action-btn--lg" id="generateBtn" onclick="generateXI()">
+        ⚡ Generate Best XI
+    </button>
+</div>
+
+<!-- ─── Results Section (hidden until generated) ───────────── -->
+<div id="resultsSection" style="display: none;">
+    
+    <!-- Selected XI -->
+    <div class="card results-card">
+        <div class="results-header">
+            <h3 class="card-title">🏆 Recommended Playing XI</h3>
+            <div class="results-meta">
+                <span class="meta-badge" id="metaFormat">T20</span>
+                <span class="meta-badge" id="metaPitch">Balanced</span>
+            </div>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table" id="selectedTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Player</th>
+                        <th>Role</th>
+                        <th>Form Score<br><small>(40%)</small></th>
+                        <th>Career Score<br><small>(30%)</small></th>
+                        <th>Condition Score<br><small>(20%)</small></th>
+                        <th>Preference<br><small>(10%)</small></th>
+                        <th>Total Score</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Score Distribution Chart -->
+    <div class="chart-grid">
+        <div class="chart-card">
+            <h3 class="chart-title">Score Breakdown (Selected XI)</h3>
+            <div class="chart-container chart-container--wide">
+                <canvas id="scoreChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <h3 class="chart-title">Team Composition</h3>
+            <div class="chart-container">
+                <canvas id="compositionChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bench -->
+    <div class="card bench-card">
+        <h3 class="card-title">🪑 Bench Players</h3>
+        <div class="table-wrapper">
+            <table class="data-table data-table--muted" id="benchTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Player</th>
+                        <th>Role</th>
+                        <th>Total Score</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ─── Loading Overlay ────────────────────────────────────── -->
+<div class="loading-overlay" id="loadingOverlay" style="display:none;">
+    <div class="loading-spinner"></div>
+    <p>Analysing players…</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Toggle button groups
+document.querySelectorAll('.toggle-group').forEach(group => {
+    group.querySelectorAll('.toggle-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            group.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+});
+
+let scoreChartInstance = null;
+let compChartInstance = null;
+
+function generateXI() {
+    const format = document.querySelector('#formatToggle .toggle-btn.active').dataset.value;
+    const pitch = document.querySelector('#pitchToggle .toggle-btn.active').dataset.value;
+    const preferred = Array.from(document.querySelectorAll('.pref-check:checked'))
+                           .map(cb => parseInt(cb.value));
+
+    // Show loading
+    document.getElementById('loadingOverlay').style.display = 'flex';
+    document.getElementById('generateBtn').disabled = true;
+
+    fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format, pitch, preferred })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+        renderResults(data);
+    })
+    .catch(err => {
+        alert('Error generating recommendation: ' + err.message);
+    })
+    .finally(() => {
+        document.getElementById('loadingOverlay').style.display = 'none';
+        document.getElementById('generateBtn').disabled = false;
+    });
+}
+
+function renderResults(data) {
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('metaFormat').textContent = data.format;
+    document.getElementById('metaPitch').textContent = data.pitch + ' pitch';
+
+    // Selected XI Table
+    const tbody = document.querySelector('#selectedTable tbody');
+    tbody.innerHTML = data.selected.map((p, i) => `
+        <tr class="selected-row">
+            <td><span class="rank-badge rank-selected">${i + 1}</span></td>
+            <td class="player-name">${p.name}</td>
+            <td><span class="role-badge role-${p.role.replace(/\s+/g, '-').toLowerCase()}">${p.role}</span></td>
+            <td>${p.form_score}</td>
+            <td>${p.career_score}</td>
+            <td>${p.condition_score}</td>
+            <td>${p.pref_score}</td>
+            <td><strong class="total-score">${p.total_score}</strong></td>
+        </tr>
+    `).join('');
+
+    // Bench Table
+    const benchBody = document.querySelector('#benchTable tbody');
+    benchBody.innerHTML = data.bench.map((p, i) => `
+        <tr>
+            <td>${i + 1}</td>
+            <td class="player-name">${p.name}</td>
+            <td><span class="role-badge role-${p.role.replace(/\s+/g, '-').toLowerCase()}">${p.role}</span></td>
+            <td>${p.total_score}</td>
+        </tr>
+    `).join('');
+
+    // Score Breakdown Chart
+    if (scoreChartInstance) scoreChartInstance.destroy();
+    const ctx = document.getElementById('scoreChart').getContext('2d');
+    scoreChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: data.selected.map(p => p.name.split(' ').pop()),
+            datasets: [
+                { label: 'Form (40%)',      data: data.selected.map(p => (p.form_score * 0.4).toFixed(2)),      backgroundColor: 'hsl(152, 68%, 45%)' },
+                { label: 'Career (30%)',     data: data.selected.map(p => (p.career_score * 0.3).toFixed(2)),    backgroundColor: 'hsl(210, 80%, 55%)' },
+                { label: 'Condition (20%)',  data: data.selected.map(p => (p.condition_score * 0.2).toFixed(2)), backgroundColor: 'hsl(36, 90%, 55%)' },
+                { label: 'Preference (10%)',data: data.selected.map(p => (p.pref_score * 0.1).toFixed(2)),      backgroundColor: 'hsl(270, 60%, 55%)' },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { color: '#a0aec0', font: { family: 'Inter' } } },
+                y: { stacked: true, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#a0aec0', font: { family: 'Inter' } } }
+            },
+            plugins: {
+                legend: { labels: { color: '#a0aec0', font: { family: 'Inter', size: 11 }, padding: 12 } }
+            }
+        }
+    });
+
+    // Composition Donut
+    if (compChartInstance) compChartInstance.destroy();
+    const roles = {};
+    data.selected.forEach(p => { roles[p.role] = (roles[p.role] || 0) + 1; });
+    const compCtx = document.getElementById('compositionChart').getContext('2d');
+    compChartInstance = new Chart(compCtx, {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(roles),
+            datasets: [{
+                data: Object.values(roles),
+                backgroundColor: ['hsl(152,68%,45%)', 'hsl(0,72%,55%)', 'hsl(36,90%,55%)', 'hsl(270,60%,55%)'],
+                borderWidth: 0,
+                hoverOffset: 10
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '60%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#a0aec0', font: { family: 'Inter' }, padding: 14 } } }
+        }
+    });
+
+    // Scroll to results
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+{% endblock %}

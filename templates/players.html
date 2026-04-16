@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Players{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>👤 Player Database</h1>
+    <p class="page-subtitle">Manage your cricket players — add, edit, or remove</p>
+</div>
+
+<!-- ─── Filter + Actions Bar ───────────────────────────────── -->
+<div class="toolbar">
+    <div class="filter-group">
+        <span class="filter-label">Filter by Role:</span>
+        <a href="/players?role=All" class="filter-btn {% if current_role == 'All' %}active{% endif %}">All</a>
+        <a href="/players?role=Batsman" class="filter-btn {% if current_role == 'Batsman' %}active{% endif %}">🏏 Batsman</a>
+        <a href="/players?role=Bowler" class="filter-btn {% if current_role == 'Bowler' %}active{% endif %}">🎳 Bowler</a>
+        <a href="/players?role=All-Rounder" class="filter-btn {% if current_role == 'All-Rounder' %}active{% endif %}">⚡ All-Rounder</a>
+        <a href="/players?role=Wicket-Keeper" class="filter-btn {% if current_role == 'Wicket-Keeper' %}active{% endif %}">🧤 Keeper</a>
+    </div>
+    <a href="/players/add" class="action-btn action-btn--primary">➕ Add Player</a>
+</div>
+
+<!-- ─── Player Table ───────────────────────────────────────── -->
+<div class="card">
+    <div class="table-wrapper">
+        <table class="data-table" id="playerTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Bat Avg</th>
+                    <th>Strike Rate</th>
+                    <th>Bowl Avg</th>
+                    <th>Economy</th>
+                    <th>Wickets</th>
+                    <th>Matches</th>
+                    <th>Form</th>
+                    <th>Speciality</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for player in players %}
+                <tr class="player-row" data-id="{{ player.id }}">
+                    <td>{{ loop.index }}</td>
+                    <td class="player-name">{{ player.name }}</td>
+                    <td><span class="role-badge role-{{ player.role | replace(' ', '-') | lower }}">{{ player.role }}</span></td>
+                    <td>{{ player.batting_avg }}</td>
+                    <td>{{ player.strike_rate }}</td>
+                    <td>{{ player.bowling_avg if player.bowling_avg > 0 else '—' }}</td>
+                    <td>{{ player.economy if player.economy > 0 else '—' }}</td>
+                    <td>{{ player.wickets }}</td>
+                    <td>{{ player.matches_played }}</td>
+                    <td>
+                        <div class="form-bar">
+                            <div class="form-fill" style="width: {{ player.recent_form * 10 }}%"></div>
+                            <span class="form-text">{{ player.recent_form }}</span>
+                        </div>
+                    </td>
+                    <td><span class="speciality-tag">{{ player.speciality }}</span></td>
+                    <td class="actions-cell">
+                        <a href="/players/edit/{{ player.id }}" class="btn-icon btn-edit" title="Edit">✏️</a>
+                        <form action="/players/delete/{{ player.id }}" method="POST" class="inline-form"
+                              onsubmit="return confirm('Delete {{ player.name }}?')">
+                            <button type="submit" class="btn-icon btn-delete" title="Delete">🗑️</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+
+                {% if not players %}
+                <tr>
+                    <td colspan="12" class="empty-state">
+                        <div class="empty-icon">🏏</div>
+                        <p>No players found. <a href="/players/add">Add your first player!</a></p>
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <div class="table-footer">
+        <span>Showing {{ players | length }} player{{ 's' if players | length != 1 else '' }}</span>
+    </div>
+</div>
+{% endblock %}
